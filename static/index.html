@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Prism Studio · 本地绘卷工坊</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=20261225">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png?v=20261225">
+  <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon-64.png?v=20261225">
+  <link rel="shortcut icon" href="/favicon.ico?v=20261225">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon-180.png?v=20261225">
+  <link rel="stylesheet" href="/static/style.css?v=20261227d">
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+  <div class="ambient ambient-c"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="34" height="34"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd77a"/><stop offset=".5" stop-color="#ff86c6"/><stop offset="1" stop-color="#70b7ff"/></linearGradient></defs><path d="M24 3 29.2 18.8 45 24 29.2 29.2 24 45 18.8 29.2 3 24 18.8 18.8Z" fill="url(#lg)"/><circle cx="24" cy="24" r="4.2" fill="#101528"/></svg>
+      </div>
+      <div>
+        <div class="brand-row"><h1>Prism Studio</h1><span class="version">AI ART STUDIO</span></div>
+        <p>本地绘卷工坊 <span class="dot-sep">·</span> 选底模 <span class="dot-sep">·</span> 搭 LoRA <span class="dot-sep">·</span> 写一句话就能画</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div id="comfyBadge" class="status-pill checking" role="button" tabindex="0" title="点击立即检查并启动后台绘画工具"><span class="pulse-dot"></span><span id="comfyText">正在连接 AnimaTool…</span></div>
+      <button id="btnToggleAISettings" class="ghost-btn ai-top-btn" type="button" title="填写大模型接口地址、API Key 并选择模型">
+        <span class="ai-top-icon" aria-hidden="true">🤖</span><span class="ai-top-label">AI 接口与模型</span><span id="aiTopStatus" class="ai-top-status">读取中</span>
+      </button>
+      <button id="btnEnvSettings" class="ghost-btn env-top-btn" type="button" title="选择 ComfyUI / AnimaTool 的文件夹位置，或一键下载安装">🧩 组件与下载</button>
+      <button id="btnRefresh" class="ghost-btn" title="重新扫描 checkpoint 和 LoRA 文件夹">↻ 刷新模型</button>
+      <button id="btnOpenFolder" class="ghost-btn" title="打开 ComfyUI 输出目录">▱ 输出文件夹</button>
+      <button id="btnRestartComfy" class="ghost-btn" title="清空已缓存的底模/LoRA 与显存并后台重启 ComfyUI（切换 Anima ↔ SDXL 底模时推荐，约 30–45 秒恢复）">⟳ 重启 ComfyUI</button>
+      <button id="btnExportKit" class="ghost-btn" title="导出迁移包：应用代码、启动脚本、文档、我的风格与归类设置（不含模型文件、API Key）">📦 导出迁移包</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT: MODEL DOCK -->
+    <aside class="panel models-panel reveal">
+      <div class="panel-heading">
+        <div class="eyebrow"><span>01</span> MODEL DOCK</div>
+        <h2>选择绘画引擎</h2>
+        <p>底模支持 Anima 与 SDXL / Illustrious（自动识别架构）；角色 LoRA 单选防串色，风格 / 辅助 LoRA 可自由叠加。Anima 与 SDXL 的 LoRA 需与当前底模架构匹配，本地 LoRA 可在卡片上切换架构标记。</p>
+      </div>
+
+      <section class="dock-section saved-styles-section">
+        <div class="subhead">
+          <span>我的风格 <span class="mini-tag saved" id="savedStyleCount">0 个</span></span>
+          <span class="mini-tag">点按钮套用 · 再写修改</span>
+        </div>
+        <div id="savedStyleList" class="style-preset-list"></div>
+        <div id="savedStyleEmpty" class="tiny-note">还没有保存的风格。生成满意作品后，在右侧点「☆ 存为风格」并填写备注；以后点这里的风格按钮即可套用配方并继续修改。</div>
+      </section>
+
+      <section class="dock-section">
+        <div class="subhead">
+          <span>Checkpoint 底模 <span class="mini-tag" id="checkpointCount"></span></span>
+          <span class="subhead-actions">
+            <button id="btnManageCheckpoints" class="mini-gear-btn" type="button" title="管理已安装的底模（删除模型文件）" aria-label="管理已安装底模">⚙</button>
+            <button class="add-model-btn js-add-model" type="button" data-kind="checkpoint" title="选择已下载的 .safetensors 底模文件：自动识别 Anima / SDXL·Illustrious 架构并加入模型库">＋ 添加</button>
+          </span>
+        </div>
+        <div id="checkpointList" class="checkpoint-list"></div>
+      </section>
+
+      <section class="dock-section">
+        <div class="subhead">
+          <span>角色 LoRA <span class="mini-tag single">单选 · 不串角色</span></span>
+          <button class="add-model-btn js-add-model" type="button" data-kind="lora" title="选择已下载的 .safetensors LoRA 文件加入模型库；添加后可点卡片右上角 ⋯ 管理触发词 / 归类 / 架构 / 删除">＋ 添加 LoRA</button>
+        </div>
+        <div id="characterList" class="lora-list"></div>
+      </section>
+
+      <section class="dock-section">
+        <div class="subhead">
+          <span>风格 / 辅助 LoRA <span class="mini-tag stack">可叠加 · 不限角色</span></span>
+          <button class="add-model-btn js-add-model" type="button" data-kind="lora" title="选择已经下载好的 .safetensors LoRA 文件，加入模型库；添加后可点卡片右上角 ⋯ 管理">＋ 添加 LoRA</button>
+        </div>
+        <div id="styleList" class="lora-list"></div>
+        <div id="styleEmpty" class="tiny-note" hidden></div>
+        <button id="btnToggleAllLoras" class="text-btn lora-manage-btn" type="button" title="显示或隐藏与当前底模架构不匹配的 LoRA，便于给本地 LoRA 切换归类/架构">↔ 管理其他架构 LoRA</button>
+      </section>
+    </aside>
+
+    <!-- MIDDLE: COMPOSER -->
+    <section class="panel composer-panel reveal">
+      <div class="panel-heading">
+        <div class="eyebrow"><span>02</span> CREATIVE DESK</div>
+        <h2>描述你想画的画面</h2>
+        <p>用中文自然语言描述即可。AI 导演会按当前底模把它转成对应的英文标签，并自动加入所选 LoRA 的触发词。</p>
+      </div>
+
+      <div id="selectedStrip" class="selected-strip"></div>
+
+      <div id="activeStyleBar" class="active-style-bar" hidden>
+        <div class="active-style-head">
+          <div class="active-style-title"><span class="active-style-orb">✦</span><span>正在风格 <strong id="activeStyleName"></strong> 的基础上修改</span></div>
+          <button id="btnExitStyle" class="text-btn" type="button">退出风格</button>
+        </div>
+        <div id="activeStyleNote" class="active-style-note"></div>
+        <div class="active-style-controls">
+          <label class="check-inline" id="styleRefLabel"><input type="checkbox" id="styleUseRef" checked><span>使用保存的参考图重绘（图生图，保留构图与画风）</span></label>
+          <label class="denoise-inline" id="styleDenoiseWrap">重绘幅度 <input id="styleDenoise" type="range" min="0.25" max="0.85" step="0.05" value="0.6"><span id="styleDenoiseVal">0.60</span></label>
+        </div>
+        <div class="active-style-hint">在下方写你想改的地方，例如「把背景改成下雪的冬夜」「换成白色礼服，保持暖光」；不勾参考图则只沿用保存的风格提示词与参数重新生成。</div>
+      </div>
+
+      <div id="librarySelectedBar" class="library-selected-bar" hidden title="点击打开提示词库继续调整">
+        <span class="lib-selected-label">📚 词库 <b id="librarySelectedCount">0</b></span>
+        <div id="librarySelectedChips" class="library-selected-chips"></div>
+        <button id="btnClearLibrary" class="text-btn" type="button" title="清空已选词条">清空</button>
+      </div>
+
+      <div class="prompt-wrap">
+        <textarea id="promptInput" rows="6" maxlength="2000" spellcheck="false" placeholder="例如：Gemini 猫娘半身构图，窝在沙发上双手拿着掌上游戏机打游戏，温柔微笑看向镜头，温馨客厅的暖色台灯灯光，普通非NSFW竖屏。"></textarea>
+        <div class="prompt-foot">
+          <span class="prompt-tip">✎ 写清：谁、穿什么、做什么、表情、镜头、光线 · 具体角色请先选对应底模/角色 LoRA，仅写名字底模通常不认识</span>
+          <button id="btnClearPrompt" class="text-btn" type="button">清空</button>
+        </div>
+      </div>
+
+      <div class="examples-head"><span>灵感示例</span><span class="line"></span></div>
+      <div id="exampleChips" class="example-chips"></div>
+
+      <div class="option-row option-row-inline">
+        <div class="option-block rating-block">
+          <label class="field-label">内容尺度</label>
+          <div class="segmented" id="ratingGroup">
+            <label><input type="radio" name="quality" value="safe" checked><span>🌿 普通 <small>safe</small></span></label>
+            <label><input type="radio" name="quality" value="nsfw"><span>🌙 成人 <small>nsfw</small></span></label>
+            <label><input type="radio" name="quality" value="explicit"><span>🔥 露骨 <small>explicit</small></span></label>
+          </div>
+        </div>
+        <div class="option-block batch-block">
+          <label class="field-label" for="inBatch">批量张数</label>
+          <select id="inBatch" class="batch-select" title="单任务依次生成 1–8 张图片；批量多于 1 张时每张使用不同 seed，开启 AI 导演时会一并请求不同姿势/构图变体">
+            <option value="1">1 张</option>
+            <option value="2">2 张</option>
+            <option value="3">3 张</option>
+            <option value="4">4 张</option>
+            <option value="5">5 张</option>
+            <option value="6">6 张</option>
+            <option value="7">7 张</option>
+            <option value="8">8 张</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ai-director-row">
+        <label class="switch-card" for="useAI">
+          <input type="checkbox" id="useAI" checked>
+          <span class="switch-ui"></span>
+          <span class="switch-copy"><strong>AI 提示词导演</strong><small>中文自然语言 → 英文标签；批量时还可生成不同姿势/构图变体</small></span>
+        </label>
+        <button id="btnPreviewPrompt" class="mini-ghost" type="button" title="只翻译提示词，不开始生图">◌ 预览提示词</button>
+        <button id="btnExpandPrompt" class="mini-ghost" type="button" title="让 AI 把简短想法扩写成可继续编辑的详细中文画面描述；不会自动生图">✨ AI 扩写</button>
+      </div>
+
+      <div class="ai-subrow">
+        <label class="websearch-chip" for="webSearch" title="开启后先联网搜索相关角色/画风资料，再把摘要交给 AI 导演核对；关闭则只靠模型自身知识">
+          <input type="checkbox" id="webSearch">
+          <span class="websearch-ui">🌐 联网查证</span>
+          <small>开启后会先搜索资料再生成提示词（更慢、会发起网页请求）</small>
+        </label>
+        <button id="btnOpenReverse" class="mini-ghost" type="button" title="从图片元数据或视觉模型反推提示词">🖼 图片反推</button>
+        <button id="btnOpenLibrary" class="mini-ghost" type="button" title="浏览并组合内置提示词库与自定义词条">📚 提示词库</button>
+      </div>
+
+      <dialog id="aiSettings" class="ai-settings-modal">
+        <div class="modal-head"><h3>AI 接口设置</h3><small id="aiSummary">正在读取…</small><button id="btnCloseAISettings" class="modal-close" type="button" aria-label="关闭">×</button></div>
+        <div class="ai-settings-body">
+          <div class="ai-grid">
+            <label class="wide">接口地址（OpenAI 兼容 API Base，例如 https://api.openai.com/v1）<input id="llmHost" type="text" placeholder="https://api.openai.com/v1" autocomplete="off" spellcheck="false"></label>
+            <label>API Key <small id="llmKeyHint"></small><input id="llmKey" type="password" placeholder="留空则保持已保存的 Key 不变" autocomplete="new-password" spellcheck="false"></label>
+            <label>提示词模型（可下拉选择或手动输入）<input id="llmModel" type="text" list="llmModelList" placeholder="例如 deepseek-v4.1-flash-abliterated" autocomplete="off" spellcheck="false"><datalist id="llmModelList"></datalist></label>
+            <label>反推模型（可留空，默认同提示词模型）<input id="llmVisionModel" type="text" list="llmModelList" placeholder="填写支持看图的模型，如 gpt-4o / qwen-vl-max" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <div class="ai-settings-actions">
+            <button id="btnFetchModels" class="mini-ghost" type="button">⟳ 获取模型列表</button>
+            <button id="btnSaveLLM" class="mini-ghost primary-ghost" type="button">保存 AI 设置</button>
+            <span id="llmStatus" class="ai-status"></span>
+          </div>
+          <div class="ai-settings-hint">Key 只保存在本机 data\llm_config.json 且不会回显；更换接口地址后需要重新填写该接口的 Key。默认沿用 relay.json 的配置，联网查证开关对之后的任务生效，点保存后会记住。</div>
+        </div>
+      </dialog>
+
+      <dialog id="reverseTool" class="reverse-tool reverse-modal">
+        <div class="modal-head"><h3>🖼 图片反推提示词</h3><small>优先读取 ComfyUI / A1111 / NovelAI 元数据；无元数据时可用视觉模型推测</small><button id="btnCloseReverse" class="modal-close" type="button" aria-label="关闭">×</button></div>
+        <div class="reverse-body">
+          <div class="reverse-pick-row">
+            <input id="reverseFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+            <button id="btnPickReverseImage" class="mini-ghost" type="button">＋ 添加图片</button>
+            <span id="reverseFileName" class="reverse-file-name">还没有选择图片（也可以把图片拖到这里）</span>
+            <label class="check-inline"><input id="reverseUseVision" type="checkbox" checked><span>无元数据时用视觉模型反推</span></label>
+            <button id="btnRunReverse" class="mini-ghost primary-ghost" type="button" disabled>开始反推</button>
+          </div>
+          <div class="reverse-workspace">
+            <div class="reverse-thumb-wrap"><img id="reverseThumb" alt="待反推图片预览" hidden><div id="reverseDropHint" class="reverse-drop-hint">拖入图片<br>或点「添加图片」</div></div>
+            <div class="reverse-result-area">
+              <div id="reverseStatus" class="reverse-status">添加一张想反推的图片，然后点「开始反推」。有元数据的图可以直接精确恢复；没有元数据时可交给视觉模型推测。</div>
+              <div id="reverseResult" class="reverse-result" hidden>
+                <div class="reverse-result-head"><span id="reverseSource" class="reverse-source"></span><span id="reverseConfidence" class="mini-tag"></span></div>
+                <label class="reverse-field-label">反推正向提示词 <button id="btnCopyReversePos" class="text-btn" type="button">复制</button></label>
+                <textarea id="reversePositive" rows="4" spellcheck="false"></textarea>
+                <label class="reverse-field-label">反推反向提示词</label>
+                <textarea id="reverseNegative" rows="2" spellcheck="false"></textarea>
+                <div id="reverseModels" class="reverse-models"></div>
+                <div id="reverseParams" class="reverse-params"></div>
+                <div id="reverseNotes" class="reverse-notes"></div>
+                <div class="reverse-actions">
+                  <button id="btnApplyReverse" class="mini-ghost primary-ghost" type="button">⇩ 填入创作台（提示词 + 可用的底模/LoRA/参数）</button>
+                  <button id="btnApplyReversePromptOnly" class="mini-ghost" type="button">只填提示词</button>
+                  <button id="btnReverseClear" class="text-btn" type="button">清空</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </dialog>
+
+      <details class="advanced" open>
+        <summary><span>高级参数</span><small>尺寸 · 步数 · CFG · 采样器 · Seed · 附加负面词</small><span class="chev">⌄</span></summary>
+        <div class="advanced-body">
+          <div class="preset-row">
+            <span class="field-label">快捷画幅</span>
+            <button type="button" class="preset-btn" data-w="768" data-h="1024">竖屏 768×1024 <em>默认</em></button>
+            <button type="button" class="preset-btn" data-w="896" data-h="1152">精致竖屏 896×1152</button>
+            <button type="button" class="preset-btn" data-w="1024" data-h="1344">WAI 竖屏 1024×1344</button>
+            <button type="button" class="preset-btn" data-w="1024" data-h="768">横屏 1024×768</button>
+            <button type="button" class="preset-btn" data-w="896" data-h="896">方形 896×896</button>
+          </div>
+          <div class="param-grid">
+            <label>宽度 width<input id="inWidth" type="number" min="256" max="2048" step="16" value="768"></label>
+            <label>高度 height<input id="inHeight" type="number" min="256" max="2048" step="16" value="1024"></label>
+            <label>步数 steps<input id="inSteps" type="number" min="1" max="100" value="30"></label>
+            <label>引导 CFG<input id="inCfg" type="number" min="0.1" max="20" step="0.1" value="4.5"></label>
+            <label>采样器 sampler
+              <select id="inSampler">
+                <option value="er_sde">er_sde</option>
+                <option value="euler">euler</option>
+                <option value="euler_ancestral">euler_ancestral</option>
+                <option value="dpmpp_2m">dpmpp_2m</option>
+                <option value="dpmpp_2m_sde">dpmpp_2m_sde</option>
+                <option value="dpmpp_sde">dpmpp_sde</option>
+                <option value="dpmpp_2s_ancestral">dpmpp_2s_ancestral</option>
+                <option value="ddim">ddim</option>
+              </select>
+            </label>
+            <label>调度器 scheduler
+              <select id="inScheduler">
+                <option value="beta">beta</option>
+                <option value="simple">simple</option>
+                <option value="normal">normal</option>
+                <option value="karras">karras</option>
+                <option value="exponential">exponential</option>
+                <option value="sgm_uniform">sgm_uniform</option>
+                <option value="ddim_uniform">ddim_uniform</option>
+              </select>
+            </label>
+            <label class="wide">随机种子 seed <small>留空则每次随机；填入整数可复现</small><input id="inSeed" type="text" inputmode="numeric" placeholder="随机（例如 20261225）"></label>
+            <label class="wide">附加负面词 <small>可选，会自动追加到预设负面词之后</small><textarea id="inNegativeExtra" rows="2" placeholder="例如：white background, extra girls, 2girls"></textarea></label>
+          </div>
+        </div>
+      </details>
+
+      <div class="generate-area">
+        <button id="btnGenerate" class="generate-btn" type="button">
+          <span class="gen-glow"></span>
+          <span class="gen-icon">✦</span>
+          <span class="gen-copy"><strong>开始生成</strong><small id="genSub">PrismPalette · 768×1024 · 30 步</small></span>
+          <span class="gen-arrow">→</span>
+        </button>
+        <button id="btnCancel" class="cancel-btn" type="button" hidden>■ 停止</button>
+      </div>
+
+      <div id="jobCard" class="job-card idle">
+        <div class="job-top">
+          <div class="job-state"><span class="job-spinner"></span><span class="job-check">✓</span><strong id="jobTitle">创作台就绪</strong></div>
+          <span id="jobTime" class="job-time"></span>
+        </div>
+        <div class="job-progress"><div id="jobBar" class="job-bar"></div></div>
+        <div id="jobMessage" class="job-message">挑选底模与角色，写下脑海里的画面，然后点击开始生成。</div>
+        <div id="jobWarning" class="job-warning" hidden></div>
+        <details id="promptDetails" class="prompt-details" hidden>
+          <summary>查看实际提交的提示词</summary>
+          <div class="prompt-label">正向 / Positive</div><pre id="actualPositive"></pre>
+          <div class="prompt-label">负向 / Negative</div><pre id="actualNegative"></pre>
+          <div id="variantsPreview" class="variants-preview" hidden></div>
+        </details>
+        <details id="researchDetails" class="prompt-details research-details" hidden>
+          <summary id="researchSummary">联网查证来源</summary>
+          <div id="researchMeta" class="research-meta"></div>
+          <ol id="researchSources" class="research-sources"></ol>
+        </details>
+      </div>
+    </section>
+
+    <!-- RIGHT: VIEWER / GALLERY -->
+    <aside class="panel gallery-panel reveal">
+      <div class="panel-heading compact">
+        <div class="eyebrow"><span>03</span> GALLERY</div>
+        <h2>作品预览</h2>
+      </div>
+
+      <div id="viewer" class="viewer empty">
+        <div class="viewer-empty">
+          <div class="empty-orb">✦</div>
+          <strong>等待第一幅作品</strong>
+          <span>生成后的图片会出现在这里</span>
+        </div>
+        <div id="styleViewerEmpty" class="viewer-empty style-viewer-empty" hidden>
+          <div class="empty-orb">🎨</div>
+          <strong>这个风格没有保存参考图</strong>
+          <span>保存风格时若勾选了“保留图片副本”，这里会显示该风格的图片</span>
+        </div>
+        <img id="previewImage" alt="最新生成作品" hidden>
+        <div class="viewer-loading" id="viewerLoading" hidden>
+          <div class="orbit"><span></span></div>
+          <strong>GPU 正在描绘…</strong>
+          <small>本地采样通常需要 30 秒–3 分钟，请保持此页打开</small>
+        </div>
+      </div>
+
+      <div id="viewerThumbs" class="viewer-thumbs" hidden></div>
+
+      <div class="viewer-actions">
+        <a id="btnDownload" class="action-btn primary" href="#" hidden title="点击选择 PNG 的保存位置">⬇ 下载 PNG</a>
+        <button id="btnShowPrompt" class="action-btn" type="button" hidden>▤ 查看配方</button>
+        <button id="btnSaveStyle" class="action-btn" type="button" hidden title="把当前作品的底模、LoRA、提示词、参数和参考图保存为一个可复用的风格">☆ 存为风格</button>
+        <button id="btnBackToRecord" class="action-btn" type="button" hidden title="返回最近查看的生成作品">↩ 返回作品</button>
+      </div>
+
+      <div id="resultMeta" class="result-meta" hidden></div>
+      <details id="resultPrompt" class="result-prompt" hidden>
+        <summary>本张图片的实际配方</summary>
+        <div class="prompt-label">正向 / Positive</div><pre id="resultPositive"></pre>
+        <div class="prompt-label">负向 / Negative</div><pre id="resultNegative"></pre>
+      </details>
+
+      <div class="history-head"><span>最近作品</span><div class="history-head-right"><button id="btnHistPrev" class="mini-arrow" type="button" title="上一页">‹</button><span id="historyCount" class="mini-tag"></span><button id="btnHistNext" class="mini-arrow" type="button" title="下一页">›</button></div></div>
+      <div id="historyGrid" class="history-grid"></div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>PRISM STUDIO <i>·</i> 100% Local <i>·</i> ComfyUI + PrismPalette</span>
+    <span id="footerModel">—</span>
+  </footer>
+  <div id="toast" class="toast" role="status"></div>
+  <div id="styleHoverPreview" class="style-hover-preview" hidden aria-hidden="true">
+    <div class="style-hover-imgwrap"><img id="styleHoverImg" alt="" hidden></div>
+    <div id="styleHoverEmpty" class="style-hover-empty" hidden>这个风格没有保存参考图</div>
+    <div class="style-hover-info"><strong id="styleHoverName"></strong><small id="styleHoverMeta"></small></div>
+  </div>
+
+  <dialog id="styleDialog" class="style-dialog">
+    <form method="dialog" id="styleForm">
+      <h3>保存当前作品的风格</h3>
+      <p class="dialog-hint">会保存这张图的底模、LoRA 与权重、正向/反向提示词、尺度、尺寸和采样参数。以后点左侧「我的风格」按钮即可套用，再写自然语言修改要求继续生成。</p>
+      <label class="dialog-field">风格名称<input id="styleNameInput" type="text" maxlength="60" placeholder="例如：蓝紫奇幻厚涂 · 暖金逆光" required></label>
+      <label class="dialog-field">备注<textarea id="styleNoteInput" rows="3" maxlength="1200" placeholder="例如：喜欢这种宝石蓝金配色、细腻光感与半厚涂质感；角色保持金发兽耳"></textarea></label>
+      <label class="check-inline"><input id="styleKeepRefInput" type="checkbox" checked><span>同时保存这张图的副本作为参考图（以后可图生图保留构图）</span></label>
+      <div class="dialog-actions">
+        <button id="btnStyleCancel" class="mini-ghost" type="button">取消</button>
+        <button id="btnStyleConfirm" class="mini-ghost primary-ghost" type="button">保存风格</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="expandDialog" class="expand-modal">
+    <div class="modal-head"><h3>✨ AI 扩写</h3><small id="expandSummary">根据当前底模、LoRA、风格与尺度生成，可直接继续编辑</small><button id="btnCloseExpand" class="modal-close" type="button" aria-label="关闭">×</button></div>
+    <div class="expand-body">
+      <div id="expandSourceBox" class="expand-source"></div>
+      <label class="expand-label" for="expandText">扩写结果（可直接修改，再填入创作台）</label>
+      <textarea id="expandText" rows="10" maxlength="4000" spellcheck="false" placeholder="AI 会根据你的简短描述扩写人物、服装、姿态、表情、镜头、场景与光影…"></textarea>
+      <div id="expandStatus" class="expand-status"></div>
+      <div class="expand-actions">
+        <button id="btnExpandRegenerate" class="mini-ghost" type="button">↻ 重新扩写</button>
+        <button id="btnExpandCancel" class="mini-ghost" type="button">取消</button>
+        <button id="btnExpandApply" class="mini-ghost primary-ghost" type="button" disabled>⇩ 填入创作台</button>
+        <button id="btnExpandApplyGenerate" class="mini-ghost primary-ghost" type="button" disabled>✦ 填入并生成</button>
+      </div>
+      <div class="expand-hint">扩写只修改创作台的文字描述，不会自动提交生图；点击「填入并生成」才会开始生成。可以反复修改文字或调整批量张数/尺度后再扩写。</div>
+    </div>
+  </dialog>
+
+  <dialog id="libraryDialog" class="library-modal">
+    <div class="modal-head"><h3>📚 提示词库</h3><small id="librarySummary">选择词条自由组合，可叠加到当前提示词</small><input id="librarySearch" class="library-search" type="search" placeholder="搜索词条 / 英文标签…" autocomplete="off"><button id="btnCloseLibrary" class="modal-close" type="button" aria-label="关闭">×</button></div>
+    <div class="library-character-tip">🎭 具体角色请先寻找并选择对应的 Checkpoint 或角色 LoRA 再生成；仅写角色名时，普通底模通常不认识该角色。角色分类与角色词条已移除，本库只保留通用外观、服饰、动作、场景等词条。</div>
+    <div class="library-body">
+      <aside id="libraryCategories" class="library-categories"></aside>
+      <section class="library-main">
+        <div class="library-toolbar"><strong id="libraryCategoryTitle">全部</strong><span id="libraryVisibleCount" class="mini-tag"></span><span class="library-tip">点击词条加入或移出；应用到创作台后，生成时会自动追加到提示词</span></div>
+        <div id="libraryCustomAdd" class="library-custom-add" hidden>
+          <input id="libCustomLabel" type="text" maxlength="60" placeholder="名称（可选，例如：我的构图）">
+          <input id="libCustomPrompt" type="text" maxlength="500" placeholder="英文提示词（例如：cinematic composition, glowing stars）">
+          <button id="btnLibAddCustom" class="mini-ghost primary-ghost" type="button">＋ 添加自定义</button>
+        </div>
+        <div id="libraryItems" class="library-items"></div>
+      </section>
+    </div>
+    <div class="library-footer">
+      <div class="library-selected-mini"><span>已选 <b id="libraryDraftCount">0</b> 项</span><div id="libraryDraftPreview" class="library-draft-preview"></div></div>
+      <div class="library-actions"><button id="btnLibraryClear" class="mini-ghost" type="button">清空选择</button><button id="btnLibraryCancel" class="mini-ghost" type="button">取消</button><button id="btnLibraryApply" class="mini-ghost primary-ghost" type="button">✓ 应用所选</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="loraManageDialog" class="style-dialog lora-manage-dialog">
+    <div class="manage-shell">
+      <div class="manage-head">
+        <div class="manage-title-row"><span id="loraMgrEmoji" class="manage-emoji">🧩</span><div><h3 id="loraMgrTitle">LoRA 管理</h3><small id="loraMgrFile"></small></div></div>
+        <button id="btnLoraMgrClose" class="modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="manage-scroll">
+        <section class="manage-section manage-name-section">
+          <div class="manage-section-title"><span>✏️ 显示名称</span><small>只改 Studio 界面显示，不改模型文件名</small></div>
+          <div class="manage-name-row">
+            <input id="loraMgrNameInput" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="给这个 LoRA 起个好认的名字">
+            <button id="btnLoraMgrNameSave" class="mini-ghost primary-ghost" type="button">保存名称</button>
+            <button id="btnLoraMgrNameReset" class="mini-ghost" type="button" title="恢复默认显示名">恢复默认</button>
+          </div>
+          <p class="manage-hint">只改变界面卡片、提示词导演与之后的作品记录里显示的名字；模型文件与 LoRA 文件本身不会被重命名。原默认名：<span id="loraMgrDefaultName"></span></p>
+          <div id="loraMgrNameStatus" class="ai-status"></div>
+        </section>
+        <section class="manage-section">
+          <div class="manage-section-title"><span>🏷 触发词</span><small id="loraMgrTriggerSource"></small></div>
+          <label class="manage-label" for="loraMgrTriggerInput">自定义触发词</label>
+          <textarea id="loraMgrTriggerInput" rows="4" maxlength="2000" spellcheck="false" placeholder="每行一个触发词，或使用逗号 / 分号分隔，例如：&#10;chen qianyu&#10;endfield style"></textarea>
+          <p class="manage-hint">括号、反斜杠请原样保留。保存的自定义触发词会全部自动补进提示词，也会提供给 AI 导演；未自定义时默认只自动补第一个触发词。留空保存 = 不自动注入触发词。</p>
+          <div class="manage-inline-actions">
+            <button id="btnLoraMgrTriggerReset" class="mini-ghost" type="button">↺ 恢复自动识别</button>
+            <button id="btnLoraMgrTriggerSave" class="mini-ghost primary-ghost" type="button">保存触发词</button>
+            <span id="loraMgrTriggerStatus" class="ai-status"></span>
+          </div>
+        </section>
+        <section class="manage-grid">
+          <div class="manage-section">
+            <div class="manage-section-title"><span>🎭 归类</span><small>决定它在左侧哪个分区</small></div>
+            <div class="manage-options" id="loraMgrKindOptions">
+              <button type="button" class="manage-option" data-lora-kind-set="character"><strong>角色 LoRA</strong><small>单选 · 同时只激活一个角色</small></button>
+              <button type="button" class="manage-option" data-lora-kind-set="style"><strong>风格 / 辅助 LoRA</strong><small>可叠加 · 不限角色</small></button>
+            </div>
+          </div>
+          <div class="manage-section">
+            <div class="manage-section-title"><span>🧩 架构</span><small id="loraMgrArchNote">仅本地添加的 LoRA 可切换</small></div>
+            <div class="manage-options" id="loraMgrArchOptions">
+              <button type="button" class="manage-option" data-lora-arch-set="anima"><strong>Anima</strong><small>搭配 Anima 底模</small></button>
+              <button type="button" class="manage-option" data-lora-arch-set="sdxl"><strong>SDXL / Illustrious</strong><small>搭配 SDXL 系底模</small></button>
+            </div>
+          </div>
+        </section>
+        <section class="manage-section danger-zone">
+          <div class="manage-section-title"><span>🗑 删除</span><small>放在这里避免误触</small></div>
+          <div class="manage-danger-row"><span>删除 LoRA 模型文件 <small id="loraMgrDeleteFile"></small></span><button id="btnLoraMgrDelete" class="mini-ghost danger-ghost" type="button">删除这个 LoRA…</button></div>
+        </section>
+      </div>
+      <div class="manage-footer"><span>修改会立即保存到本机设置；触发词需点「保存触发词」。</span><button id="btnLoraMgrDone" class="mini-ghost" type="button">完成</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="checkpointManageDialog" class="style-dialog model-manager-dialog">
+    <div class="manage-shell">
+      <div class="manage-head">
+        <div class="manage-title-row"><span class="manage-emoji">🎛</span><div><h3>管理 Checkpoint 底模</h3><small>移除不再使用的底模；删除前会再次确认</small></div></div>
+        <button id="btnCheckpointMgrClose" class="modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="manage-scroll">
+        <div id="checkpointManageList" class="model-manage-list"></div>
+        <p class="manage-hint">删除会移除模型文件（无法恢复）；若检测到 <code>_downloads</code> 中的硬链接副本，会提示磁盘空间可能未释放。当前正在使用的底模删除后会自动切回默认底模。</p>
+      </div>
+      <div class="manage-footer"><span id="checkpointMgrCount"></span><button id="btnCheckpointMgrDone" class="mini-ghost" type="button">完成</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="envDialog" class="style-dialog env-dialog">
+    <div class="env-shell">
+      <div class="env-head">
+        <div class="manage-title-row"><span class="manage-emoji">🧩</span><div><h3>组件位置与一键下载</h3><small>选择 ComfyUI 便携版与 AnimaTool 的位置；未安装时可直接下载</small></div></div>
+        <button id="btnEnvClose" class="modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="env-body">
+        <div id="envCurrentInfo" class="env-current">正在读取当前运行位置…</div>
+        <section class="env-section">
+          <div class="env-section-title"><span>🎨 ComfyUI 便携版</span><small>选择外层 ComfyUI_windows_portable 文件夹</small></div>
+          <div class="env-row"><input id="envComfyPath" type="text" spellcheck="false" autocomplete="off" placeholder="例如：D:\AI\ComfyUI_windows_portable"><button id="btnPickComfy" class="mini-ghost" type="button">📁 选择文件夹</button></div>
+          <p class="manage-hint">里面应包含 <code>ComfyUI\main.py</code> 和 <code>python_embeded\python.exe</code>。修改并保存后，需要重启 Prism Studio 才会生效。</p>
+          <div class="env-download-row"><label for="envComfyVariant">官方版本</label><select id="envComfyVariant"><option value="nvidia">NVIDIA 默认（推荐）</option><option value="nvidia_cu126">NVIDIA CU126</option><option value="amd">AMD</option><option value="intel">Intel</option><option value="nvidia_arm64">NVIDIA ARM64</option></select><button id="btnDownloadComfy" class="mini-ghost primary-ghost" type="button">⬇ 一键下载并安装 ComfyUI</button></div>
+          <p class="manage-hint">从 ComfyUI 官方 GitHub Releases 下载最新 Windows 便携版并自动解压到上面的路径。NVIDIA 版约 1.8 GB，实际大小以官方发布为准；目标文件夹必须不存在或为空，避免覆盖已有文件。</p>
+        </section>
+        <section class="env-section">
+          <div class="env-section-title"><span>🧰 AnimaTool 自定义节点</span><small>位于所选 ComfyUI 的 custom_nodes 下</small></div>
+          <div class="env-row"><input id="envAnimaPath" type="text" spellcheck="false" autocomplete="off" placeholder="例如：D:\AI\ComfyUI_windows_portable\ComfyUI\custom_nodes\ComfyUI-AnimaTool"><button id="btnPickAnima" class="mini-ghost" type="button">📁 选择文件夹</button></div>
+          <p class="manage-hint">通常为 <code>ComfyUI\custom_nodes\ComfyUI-AnimaTool</code>。从 Moeblack/ComfyUI-AnimaTool 官方仓库下载安装；请放在所选 ComfyUI 的 custom_nodes 下，否则 ComfyUI 不会加载它。只用 SDXL / Illustrious 时它是可选组件，但安装后顶栏状态胶囊才会显示“已连接”。</p>
+          <div class="env-download-row"><span></span><button id="btnDownloadAnima" class="mini-ghost primary-ghost" type="button">⬇ 一键下载并安装 AnimaTool</button></div>
+        </section>
+        <div id="envJobBox" class="env-job" hidden>
+          <div class="env-job-head"><strong id="envJobTitle">正在准备…</strong><span id="envJobPct">0%</span></div>
+          <div class="env-progress"><span id="envJobBar"></span></div>
+          <div class="env-job-foot"><span id="envJobMsg"></span><button id="btnEnvCancel" class="mini-ghost" type="button">取消下载</button></div>
+        </div>
+        <div id="envStatus" class="ai-status"></div>
+      </div>
+      <div class="env-foot"><span>下载/安装完成后点击「保存位置」，并重启 Prism Studio 使新路径生效。</span><div class="env-foot-actions"><button id="btnEnvClose2" class="mini-ghost" type="button">关闭</button><button id="btnEnvSave" class="mini-ghost primary-ghost" type="button">保存位置</button></div></div>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js?v=20261227d"></script>
+</body>
+</html>

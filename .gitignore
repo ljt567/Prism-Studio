@@ -1,0 +1,38 @@
+# Private API credentials and local AI config
+relay.json
+data/llm_config.json
+
+# Personal history, styles, logs and per-instance settings
+data/
+exports/
+*.log
+history.jsonl
+picker_state.json
+
+# Python caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Model files and archives (too large / separate licenses)
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.zip
+*.7z
+
+# OS / editor junk
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/
+
+# Internal working notes (not part of the public release)
+DEVELOPMENT_HANDOFF.md
+PRISM_STUDIO_HANDOFF.md
+使用说明.md
+迁移到新电脑说明.md

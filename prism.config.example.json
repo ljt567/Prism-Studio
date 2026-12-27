@@ -1,0 +1,6 @@
+{
+  "_说明": "需要自定义时，把本文件复制为 prism.config.json 再修改。不创建时程序会自动在 AnimaGUI 同级或上级目录查找 ComfyUI_windows_portable；这里写的路径可以是绝对路径，也可以是相对 AnimaGUI 的路径。",
+  "comfyPortable": "D:\\AI\\ComfyUI_windows_portable",
+  "host": "127.0.0.1",
+  "port": 8765
+}
